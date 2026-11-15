@@ -8,9 +8,9 @@
 	branch = master
 [submodule "designerplugins"]
 	path = designerplugins
-	url = ../designerPlugins.git
+	url = https://github.com/itom-project/designerPlugins.git
 	branch = master
 [submodule "external"]
 	path = external
-	url = ../external.git
+	url = https://github.com/itom-project/external.git
 	branch = master
