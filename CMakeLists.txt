@@ -34,11 +34,13 @@ project(itomproject VERSION ${GIT_VERSION})
 
 message(
     STATUS "------------------- Version = ${itomproject_VERSION} -----------------------\n")
-if(BUILD_QTVERSION STREQUAL "Qt6")
-    set(CMAKE_CXX_STANDARD 17)
-elseif(BUILD_QTVERSION STREQUAL "Qt5")
-    set(CMAKE_CXX_STANDARD 11)
-endif(BUILD_QTVERSION STREQUAL "Qt6")
+# Every itom release is built with exactly one Qt version; this release uses Qt6
+# (C++17). BUILD_QTVERSION is no user option, but a fixed variable evaluated by the
+# CMake scripts of itom, plugins and designer plugins. A value from an older CMake
+# cache is removed.
+unset(BUILD_QTVERSION CACHE)
+set(BUILD_QTVERSION "Qt6")
+set(CMAKE_CXX_STANDARD 17)
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -53,8 +55,12 @@ set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 set_property(GLOBAL PROPERTY AUTOGEN_TARGETS_FOLDER "autogen")
 set_property(GLOBAL PROPERTY PREDEFINED_TARGETS_FOLDER "CMakePredefinedTargets")
 
-option(ENABLE_ITOM_EXTERNAL "Enable the the itom external dependencies." OFF)
-option(BUILD_ITOM_EXTERNAL "Build with the itom external dependencies." OFF)
+option(ENABLE_ITOM_EXTERNAL "Enable the the itom external dependencies." ON)
+option(BUILD_ITOM_EXTERNAL "Build with the itom external dependencies." ON)
+
+# ITOM_SETUP_RELEASE (Windows x64): complete release with the script
+# <build>/itom_setup_release.cmake, forces the options of a release (see the file)
+include(install/release/ItomSetupRelease.cmake)
 
 
 list(APPEND CMAKE_MODULE_PATH
@@ -66,12 +72,32 @@ list(APPEND CMAKE_MODULE_PATH
 
 if(ENABLE_ITOM_EXTERNAL)
     if(BUILD_ITOM_EXTERNAL)
-        include(external_setup)
+        # The generated projects of the externals are placed in
+        # <build>/external/projects instead of the top level build directory.
+        # (In Visual Studio, ExternalProject places them in the solution folder
+        # ExternalProjectTargets/<name> itself.)
+        add_subdirectory(external ${CMAKE_BINARY_DIR}/external/projects)
+    endif(BUILD_ITOM_EXTERNAL)
+
+    # Find the externals (built by the superbuild or downloaded) only in their install
+    # directories itomProject/3rdParty/<platform>/<name>-<version> (see
+    # EXTERNAL_INSTALL_ROOT, EXTERNAL_FIND_ONLY_INSTALLED). This scope is inherited by
+    # itom, plugins and designer plugins; external_check_installed_usage() at the end of
+    # this file verifies the result.
+    include(external_use_installed)
+
+    if(BUILD_ITOM_EXTERNAL)
+        if(EXTERNAL_QT_FOUND)
+            # Qt was found inside the external subdirectory; find it in this scope as
+            # well (sets Qt6_VERSION_*, required by qt_standard_project_setup()).
+            find_package(Qt6 COMPONENTS Core REQUIRED)
+            qt_standard_project_setup()
+        endif()
+        itom_setup_release_externals_state("${EXTERNAL_FLAG_BUILD_COMPLETE}")
         if(NOT EXTERNAL_FLAG_BUILD_COMPLETE)
             return()
         endif(NOT EXTERNAL_FLAG_BUILD_COMPLETE)
     else(BUILD_ITOM_EXTERNAL)
-        include(external_versions)
         include(external_components)
         include(external_find_packages)
     endif(BUILD_ITOM_EXTERNAL)
@@ -126,3 +152,11 @@ function(itom_group_autogen_targets dir)
 endfunction()
 
 itom_group_autogen_targets("${CMAKE_CURRENT_SOURCE_DIR}")
+
+# All packages of the externals must come from their install directories.
+if(ENABLE_ITOM_EXTERNAL)
+    external_check_installed_usage()
+endif()
+
+# install rules and installation packages (CPack): NSIS setup, .deb, .dmg
+include(install/ItomPackaging.cmake)

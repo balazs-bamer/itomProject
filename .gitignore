@@ -77,6 +77,13 @@ Temporary Items
 build/
 build_release/
 build_debug/
+build.vscode-stray/
+# installed (built or downloaded) external dependencies, see external/README.md
+/3rdParty/
+# Windows setup: staged files (install/build_stage.ps1) and the generated setup
+/install/output/
+/install/stage*/
+/install/PythonRequirements/*.whl
 *.pbxuser
 !default.pbxuser
 *.mode1v3
@@ -109,6 +116,8 @@ DerivedData
 [Dd]ebug/
 [Dd]ebugPublic/
 [Rr]elease/
+# scripts of ITOM_SETUP_RELEASE (no build results)
+!/install/release/
 [Rr]eleases/
 build/
 bld/
